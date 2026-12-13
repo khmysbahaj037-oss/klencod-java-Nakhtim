@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class OverlayService extends Service {
+
     private WindowManager windowManager;
     private View overlayView;
     private BroadcastReceiver unlockReceiver;
@@ -35,7 +36,21 @@ public class OverlayService extends Service {
     private boolean isTafsirVisible = false;
     private List<String> quranList = new ArrayList<>();
     private List<String> tafsirList = new ArrayList<>();
-    private final String[] surahNames = {"الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"};
+
+    private final String[] surahNames = {
+        "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
+        "هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه",
+        "الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم",
+        "لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر",
+        "فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق",
+        "الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة",
+        "الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج",
+        "نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس",
+        "التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد",
+        "الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات",
+        "القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر",
+        "المسد","الإخلاص","الفلق","الناس"
+    };
 
     @Override
     public void onCreate() {
@@ -47,7 +62,9 @@ public class OverlayService extends Service {
         unlockReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) showAyahPopup();
+                if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
+                    showAyahPopup();
+                }
             }
         };
         registerReceiver(unlockReceiver, new IntentFilter(Intent.ACTION_USER_PRESENT));
@@ -61,11 +78,15 @@ public class OverlayService extends Service {
                 if (line.contains("|")) targetList.add(line.trim());
             }
             reader.close();
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private String[] getFormattedAyah(int index) {
-        if (quranList.isEmpty()) return new String[]{"سورة الفاتحة • آية 1", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", "التفسير غير متوفر"};
+        if (quranList.isEmpty()) {
+            return new String[]{"سورة الفاتحة • آية 1", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", "التفسير غير متوفر"};
+        }
         int safeIdx = Math.floorMod(index, quranList.size());
         String raw = quranList.get(safeIdx);
         String[] parts = raw.split("\\|", 3);
@@ -88,7 +109,8 @@ public class OverlayService extends Service {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
             Notification notification = new Notification.Builder(this, "nakhtim_channel")
-                    .setContentTitle("تطبيق آية").setContentText("مُفعّل لعرض الآيات والتفسير")
+                    .setContentTitle("تطبيق آية")
+                    .setContentText("مُفعّل لعرض الآيات والتفسير")
                     .setSmallIcon(android.R.drawable.ic_dialog_info).build();
             startForeground(1, notification);
         }
@@ -106,7 +128,10 @@ public class OverlayService extends Service {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(45, 50, 45, 45);
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#143627"), Color.parseColor("#0B2017")});
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#143627"), Color.parseColor("#0B2017")}
+        );
         bg.setCornerRadius(50f);
         bg.setStroke(3, Color.parseColor("#D4AF37"));
         card.setBackground(bg);
@@ -122,7 +147,8 @@ public class OverlayService extends Service {
 
         ScrollView scrollView = new ScrollView(this);
         int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.44);
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxHeight);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, maxHeight);
         scrollParams.setMargins(0, 10, 0, 25);
         scrollView.setLayoutParams(scrollParams);
 
@@ -158,7 +184,8 @@ public class OverlayService extends Service {
         scrollView.addView(contentBox);
 
         Button btnTafsir = createStyledButton("التفسير الميسر 📖", "#173F2E", "#FFD166");
-        LinearLayout.LayoutParams tafsirBtnParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams tafsirBtnParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tafsirBtnParams.setMargins(10, 0, 10, 20);
         btnTafsir.setLayoutParams(tafsirBtnParams);
 
@@ -173,9 +200,10 @@ public class OverlayService extends Service {
         navRow.setGravity(Gravity.CENTER);
         navRow.setPadding(0, 0, 0, 18);
 
-        Button btnPrev = createStyledButton("◀ السابقة", "#1E4D38", "#B7E4C7");
-        Button btnNext = createStyledButton("التالية ▶", "#1E4D38", "#B7E4C7");
-        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        Button btnPrev = createStyledButton("السابقة", "#1E4D38", "#B7E4C7");
+        Button btnNext = createStyledButton("التالية", "#1E4D38", "#B7E4C7");
+        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         navParams.setMargins(10, 0, 10, 0);
         btnPrev.setLayoutParams(navParams);
         btnNext.setLayoutParams(navParams);
@@ -205,7 +233,8 @@ public class OverlayService extends Service {
 
         Button btnDone = createStyledButton("قرأتها ✓", "#D4AF37", "#081C15");
         Button btnPostpone = createStyledButton("تأجيل ⏳", "#2D3A3A", "#E0E0E0");
-        LinearLayout.LayoutParams actParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams actParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         actParams.setMargins(10, 0, 10, 0);
         btnDone.setLayoutParams(actParams);
         btnPostpone.setLayoutParams(actParams);
@@ -229,8 +258,16 @@ public class OverlayService extends Service {
         wrapper.addView(card);
         overlayView = wrapper;
 
-        int layoutFlag = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, layoutFlag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        int layoutFlag = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                layoutFlag,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+        );
         params.gravity = Gravity.CENTER;
         windowManager.addView(overlayView, params);
     }
@@ -254,7 +291,7 @@ public class OverlayService extends Service {
             windowManager.removeView(overlayView);
             overlayView = null;
         }
-    
+    }
 
     @Override
     public void onDestroy() {
