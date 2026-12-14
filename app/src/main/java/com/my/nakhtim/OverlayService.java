@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -59,7 +60,6 @@ public class OverlayService extends Service {
     private BroadcastReceiver unlockReceiver;
     private int currentIndex = 0;
     private boolean isTafsirVisible = false;
-    private boolean isShareMenuVisible = false;
     private List<String> quranList = new ArrayList<>();
     private List<String> tafsirList = new ArrayList<>();
 
@@ -67,7 +67,7 @@ public class OverlayService extends Service {
     private Handler audioHandler = new Handler(Looper.getMainLooper());
     private Runnable stopAudioRunnable;
     private boolean isPlayingAudio = false;
-    private Button currentAudioBtn;
+    private TextView currentAudioIcon;
 
     private final List<String> surahNames = Arrays.asList(
         "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
@@ -131,7 +131,7 @@ public class OverlayService extends Service {
         String tafsirText = "التفسير غير متوفر.";
         if (!tafsirList.isEmpty() && safeIdx < tafsirList.size()) {
             List<String> tParts = Arrays.asList(tafsirList.get(safeIdx).split("\\|", 3));
-            tafsirText = (tParts.size() == 3) ? tParts.get(2).trim() : tafsirList.get(safeIdx);
+            tafsirText = (tParts.size() == 3) ? tParts[2].trim() : tafsirList.get(safeIdx);
         }
         if (parts.size() == 3) {
             int sNum = Integer.parseInt(parts.get(0).trim());
@@ -159,7 +159,6 @@ public class OverlayService extends Service {
         SharedPreferences prefs = getSharedPreferences("NakhtimData", MODE_PRIVATE);
         currentIndex = prefs.getInt("ayah_index", 0);
         isTafsirVisible = false;
-        isShareMenuVisible = false;
 
         LinearLayout wrapper = new LinearLayout(this);
         wrapper.setPadding(35, 35, 35, 35);
@@ -167,7 +166,7 @@ public class OverlayService extends Service {
 
         final LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(45, 45, 45, 45);
+        card.setPadding(45, 50, 45, 45);
         GradientDrawable bg = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 Arrays.stream(new int[]{Color.parseColor("#143627"), Color.parseColor("#0B2017")}).toArray()
@@ -176,106 +175,70 @@ public class OverlayService extends Service {
         bg.setStroke(3, Color.parseColor("#D4AF37"));
         card.setBackground(bg);
 
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(0, 0, 0, 15);
+
+        TextView btnAudioIcon = createMiniIcon("🔊");
+        currentAudioIcon = btnAudioIcon;
+
         List<String> initialData = getFormattedAyah(currentIndex);
         TextView tvHeader = new TextView(this);
         tvHeader.setText("۞  " + initialData.get(0) + "  ۞");
         tvHeader.setTextColor(Color.parseColor("#D4AF37"));
-        tvHeader.setTextSize(16);
+        tvHeader.setTextSize(15);
         tvHeader.setTypeface(null, Typeface.BOLD);
         tvHeader.setGravity(Gravity.CENTER);
-        tvHeader.setPadding(0, 0, 0, 12);
-
-        LinearLayout toolsRow = new LinearLayout(this);
-        toolsRow.setOrientation(LinearLayout.HORIZONTAL);
-        toolsRow.setGravity(Gravity.CENTER);
-        toolsRow.setPadding(0, 0, 0, 12);
-
-        Button btnAudio = createStyledButton("بدر التركي 🔊", "#1E4D38", "#FFD166");
-        Button btnShare = createStyledButton("نسخ / صورة 📋", "#1E4D38", "#B7E4C7");
-        currentAudioBtn = btnAudio;
-
-        LinearLayout.LayoutParams toolParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        toolParams.setMargins(8, 0, 8, 0);
-        btnAudio.setLayoutParams(toolParams);
-        btnShare.setLayoutParams(toolParams);
-        toolsRow.addView(btnAudio);
-        toolsRow.addView(btnShare);
+        tvHeader.setLayoutParams(headerParams);
 
-        LinearLayout shareMenu = new LinearLayout(this);
-        shareMenu.setOrientation(LinearLayout.VERTICAL);
-        shareMenu.setPadding(16, 16, 16, 16);
-        GradientDrawable shareMenuBg = new GradientDrawable();
-        shareMenuBg.setColor(Color.parseColor("#081C15"));
-        shareMenuBg.setCornerRadius(25f);
-        shareMenuBg.setStroke(1, Color.parseColor("#D4AF37"));
-        shareMenu.setBackground(shareMenuBg);
-        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        menuParams.setMargins(8, 0, 8, 14);
-        shareMenu.setLayoutParams(menuParams);
-        shareMenu.setVisibility(View.GONE);
+        TextView btnShareIcon = createMiniIcon("📤");
 
-        Button btnCopyAyah = createStyledButton("نسخ الآية فقط 📄", "#173F2E", "#FFFFFF");
-        Button btnCopyBoth = createStyledButton("نسخ الآية مع التفسير 📚", "#173F2E", "#FFD166");
-        Button btnSaveImg = createStyledButton("حفظ البطاقة كصورة 🖼️", "#D4AF37", "#081C15");
+        headerRow.addView(btnAudioIcon);
+        headerRow.addView(tvHeader);
+        headerRow.addView(btnShareIcon);
 
-        LinearLayout.LayoutParams optParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        optParams.setMargins(0, 6, 0, 6);
-        btnCopyAyah.setLayoutParams(optParams);
-        btnCopyBoth.setLayoutParams(optParams);
-        btnSaveImg.setLayoutParams(optParams);
-
-        shareMenu.addView(btnCopyAyah);
-        shareMenu.addView(btnCopyBoth);
-        shareMenu.addView(btnSaveImg);
-
-        btnShare.setOnClickListener(v -> {
-            isShareMenuVisible = !isShareMenuVisible;
-            shareMenu.setVisibility(isShareMenuVisible ? View.VISIBLE : View.GONE);
+        btnShareIcon.setOnClickListener(v -> {
+            PopupMenu popup = new PopupMenu(OverlayService.this, btnShareIcon);
+            popup.getMenu().add(0, 1, 0, "مشاركة كصورة 🖼️");
+            popup.getMenu().add(0, 2, 1, "نسخ الآية فقط 📄");
+            popup.getMenu().add(0, 3, 2, "نسخ الآية مع التفسير 📚");
+            popup.setOnMenuItemClickListener(item -> {
+                List<String> d = getFormattedAyah(currentIndex);
+                if (item.getItemId() == 1) {
+                    btnAudioIcon.setVisibility(View.INVISIBLE);
+                    btnShareIcon.setVisibility(View.INVISIBLE);
+                    card.postDelayed(() -> {
+                        saveAndShareCardImage(card);
+                        btnAudioIcon.setVisibility(View.VISIBLE);
+                        btnShareIcon.setVisibility(View.VISIBLE);
+                    }, 120);
+                } else if (item.getItemId() == 2) {
+                    copyToClipboard("﴿" + d.get(1) + "﴾\n[" + d.get(0) + "]");
+                } else if (item.getItemId() == 3) {
+                    copyToClipboard("﴿" + d.get(1) + "﴾\n[" + d.get(0) + "]\n\n📖 التفسير الميسر:\n" + d.get(2));
+                }
+                return true;
+            });
+            popup.show();
         });
 
-        btnCopyAyah.setOnClickListener(v -> {
-            List<String> d = getFormattedAyah(currentIndex);
-            String text = "﴿" + d.get(1) + "﴾\n[" + d.get(0) + "]";
-            copyToClipboard(text);
-            shareMenu.setVisibility(View.GONE);
-            isShareMenuVisible = false;
-        });
-
-        btnCopyBoth.setOnClickListener(v -> {
-            List<String> d = getFormattedAyah(currentIndex);
-            String text = "﴿" + d.get(1) + "﴾\n[" + d.get(0) + "]\n\n📖 التفسير الميسر:\n" + d.get(2);
-            copyToClipboard(text);
-            shareMenu.setVisibility(View.GONE);
-            isShareMenuVisible = false;
-        });
-
-        btnSaveImg.setOnClickListener(v -> {
-            shareMenu.setVisibility(View.GONE);
-            isShareMenuVisible = false;
-            toolsRow.setVisibility(View.GONE);
-            card.postDelayed(() -> {
-                saveCardAsImage(card);
-                toolsRow.setVisibility(View.VISIBLE);
-            }, 150);
-        });
-
-        btnAudio.setOnClickListener(v -> {
+        btnAudioIcon.setOnClickListener(v -> {
             if (isPlayingAudio) {
                 stopAudio();
             } else {
                 List<String> d = getFormattedAyah(currentIndex);
-                playBadrAlTurkiAyah(Integer.parseInt(d.get(3)), Integer.parseInt(d.get(4)), btnAudio);
+                playBadrAlTurkiAyah(Integer.parseInt(d.get(3)), Integer.parseInt(d.get(4)), btnAudioIcon);
             }
         });
 
         ScrollView scrollView = new ScrollView(this);
-        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.40);
+        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.44);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, maxHeight);
-        scrollParams.setMargins(0, 8, 0, 20);
+        scrollParams.setMargins(0, 10, 0, 25);
         scrollView.setLayoutParams(scrollParams);
 
         LinearLayout contentBox = new LinearLayout(this);
@@ -312,7 +275,7 @@ public class OverlayService extends Service {
         Button btnTafsir = createStyledButton("التفسير الميسر 📖", "#173F2E", "#FFD166");
         LinearLayout.LayoutParams tafsirBtnParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tafsirBtnParams.setMargins(10, 0, 10, 16);
+        tafsirBtnParams.setMargins(10, 0, 10, 20);
         btnTafsir.setLayoutParams(tafsirBtnParams);
 
         btnTafsir.setOnClickListener(v -> {
@@ -324,7 +287,7 @@ public class OverlayService extends Service {
         LinearLayout navRow = new LinearLayout(this);
         navRow.setOrientation(LinearLayout.HORIZONTAL);
         navRow.setGravity(Gravity.CENTER);
-        navRow.setPadding(0, 0, 0, 14);
+        navRow.setPadding(0, 0, 0, 18);
 
         Button btnPrev = createStyledButton("السابقة", "#1E4D38", "#B7E4C7");
         Button btnNext = createStyledButton("التالية", "#1E4D38", "#B7E4C7");
@@ -380,9 +343,7 @@ public class OverlayService extends Service {
         actionRow.addView(btnDone);
         actionRow.addView(btnPostpone);
 
-        card.addView(tvHeader);
-        card.addView(toolsRow);
-        card.addView(shareMenu);
+        card.addView(headerRow);
         card.addView(scrollView);
         card.addView(btnTafsir);
         card.addView(navRow);
@@ -403,6 +364,19 @@ public class OverlayService extends Service {
         params.gravity = Gravity.CENTER;
         windowManager.addView(overlayView, params);
     }
+    private TextView createMiniIcon(String emoji) {
+        TextView tv = new TextView(this);
+        tv.setText(emoji);
+        tv.setTextSize(16);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(20, 10, 20, 10);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(Color.parseColor("#1E4D38"));
+        shape.setCornerRadius(100f);
+        shape.setStroke(2, Color.parseColor("#D4AF37"));
+        tv.setBackground(shape);
+        return tv;
+    }
 
     private void copyToClipboard(String text) {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -412,40 +386,54 @@ public class OverlayService extends Service {
         }
     }
 
-    private void saveCardAsImage(View view) {
+    private void saveAndShareCardImage(View view) {
         try {
             Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
             view.draw(canvas);
 
             String fileName = "Ayah_" + System.currentTimeMillis() + ".png";
-            OutputStream fos;
+            Uri imageUri = null;
+            OutputStream fos = null;
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
                 values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
                 values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Nakhtim");
-                Uri imageUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-                fos = getContentResolver().openOutputStream(imageUri);
+                imageUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (imageUri != null) fos = getContentResolver().openOutputStream(imageUri);
             } else {
                 File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Nakhtim");
                 if (!dir.exists()) dir.mkdirs();
                 File image = new File(dir, fileName);
                 fos = new FileOutputStream(image);
+                imageUri = Uri.fromFile(image);
             }
+
             if (fos != null) {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos);
                 fos.close();
-                Toast.makeText(this, "تم حفظ البطاقة كصورة في الاستوديو 🖼️", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "تم حفظ الصورة في الاستوديو 🖼️", Toast.LENGTH_SHORT).show();
+
+                if (imageUri != null) {
+                    Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                    shareIntent.setType("image/png");
+                    shareIntent.putExtra(Intent.EXTRA_STREAM, imageUri);
+                    shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Intent chooser = Intent.createChooser(shareIntent, "مشاركة الآية كصورة");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(chooser);
+                }
             }
         } catch (Exception e) {
-            Toast.makeText(this, "تعذر حفظ الصورة: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تعذر مشاركة الصورة", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void playBadrAlTurkiAyah(int surah, int ayah, Button btn) {
+    private void playBadrAlTurkiAyah(int surah, int ayah, TextView iconView) {
         isPlayingAudio = true;
-        btn.setText("جاري التحميل... ⏳");
+        iconView.setText("⏳");
 
         new Thread(() -> {
             try {
@@ -494,15 +482,13 @@ public class OverlayService extends Service {
                 audioHandler.post(() -> {
                     if (!isPlayingAudio) return;
                     try {
-                        if (mediaPlayer != null) {
-                            mediaPlayer.release();
-                        }
+                        if (mediaPlayer != null) mediaPlayer.release();
                         mediaPlayer = new MediaPlayer();
                         mediaPlayer.setDataSource(audioFile.getAbsolutePath());
                         mediaPlayer.prepare();
                         if (fStart > 0) mediaPlayer.seekTo(fStart);
                         mediaPlayer.start();
-                        btn.setText("إيقاف التلاوة ⏹️");
+                        iconView.setText("⏹️");
 
                         mediaPlayer.setOnCompletionListener(mp -> stopAudio());
 
@@ -528,9 +514,7 @@ public class OverlayService extends Service {
 
     private void stopAudio() {
         isPlayingAudio = false;
-        if (stopAudioRunnable != null) {
-            audioHandler.removeCallbacks(stopAudioRunnable);
-        }
+        if (stopAudioRunnable != null) audioHandler.removeCallbacks(stopAudioRunnable);
         if (mediaPlayer != null) {
             try {
                 if (mediaPlayer.isPlaying()) mediaPlayer.stop();
@@ -538,9 +522,7 @@ public class OverlayService extends Service {
             } catch (Exception ignored) {}
             mediaPlayer = null;
         }
-        if (currentAudioBtn != null) {
-            currentAudioBtn.setText("بدر التركي 🔊");
-        }
+        if (currentAudioIcon != null) currentAudioIcon.setText("🔊");
     }
 
     private String downloadString(String urlStr) throws Exception {
@@ -562,9 +544,7 @@ public class OverlayService extends Service {
         InputStream in = conn.getInputStream();
         FileOutputStream out = new FileOutputStream(dest);
         int data;
-        while ((data = in.read()) != -1) {
-            out.write(data);
-        }
+        while ((data = in.read()) != -1) out.write(data);
         out.close();
         in.close();
     }
@@ -590,7 +570,7 @@ public class OverlayService extends Service {
         btn.setTextSize(14);
         btn.setTypeface(null, Typeface.BOLD);
         btn.setTextColor(Color.parseColor(textColor));
-        btn.setPadding(16, 18, 16, 18);
+        btn.setPadding(20, 20, 20, 20);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(Color.parseColor(bgColor));
         shape.setCornerRadius(25f);
