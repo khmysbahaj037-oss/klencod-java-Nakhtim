@@ -446,9 +446,7 @@ public class OverlayService extends Service {
         }
     }
 
-        private void playBadrAlTurkiAyah(int surah, int ayah, TextView iconView) {
-        isPlayingAudio = true;
-        iconView.setText("⏳");
+       
 
             private void playBadrAlTurkiAyah(int surah, int ayah, TextView iconView) {
         isPlayingAudio = true;
