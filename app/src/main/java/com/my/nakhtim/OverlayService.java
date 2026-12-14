@@ -450,89 +450,47 @@ public class OverlayService extends Service {
         isPlayingAudio = true;
         iconView.setText("⏳");
 
+            private void playBadrAlTurkiAyah(int surah, int ayah, TextView iconView) {
+        isPlayingAudio = true;
+        iconView.setText("⏳");
+
         new Thread(() -> {
             try {
-                String apiHost = "mp3quran.net";
-                String recitersJson = downloadString("https://" + apiHost + "/api/v3/reciters?language=ar");
-                int readId = -1;
-                org.json.JSONArray reciters = new org.json.JSONObject(recitersJson).getJSONArray("reciters");
-                for (int i = 0; i < reciters.length(); i++) {
-                    org.json.JSONObject r = reciters.getJSONObject(i);
-                    if (r.optString("name").contains("بدر") && r.optString("name").contains("التركي")) {
-                        org.json.JSONArray moshaf = r.getJSONArray("moshaf");
-                        if (moshaf.length() > 0) {
-                            readId = moshaf.getJSONObject(0).getInt("id");
-                            break;
-                        }
-                    }
-                }
-
                 String surahCode = String.format(Locale.US, "%03d", surah);
-                File cacheDir = new File(getFilesDir(), "badr_cache");
+                String ayahCode = String.format(Locale.US, "%03d", ayah);
+                String fileKey = surahCode + ayahCode;
+
+                File cacheDir = new File(getFilesDir(), "yasser_ayat_cache");
                 if (!cacheDir.exists()) cacheDir.mkdirs();
-                File audioFile = new File(cacheDir, surahCode + ".mp3");
-                File timingFile = new File(cacheDir, surahCode + "_timing.json");
+                File ayahAudioFile = new File(cacheDir, fileKey + ".mp3");
 
-                String timingJsonStr = null;
-                if (timingFile.exists() && timingFile.length() > 10) {
-                    timingJsonStr = readLocalFile(timingFile);
-                } else if (readId != -1) {
-                    timingJsonStr = downloadString("https://" + apiHost + "/api/v3/ayat_timing?surah=" + surah + "&read=" + readId);
-                    if (timingJsonStr != null && timingJsonStr.length() > 10) {
-                        saveLocalFile(timingFile, timingJsonStr);
-                    }
+                if (!ayahAudioFile.exists() || ayahAudioFile.length() < 500) {
+                    String host = "everyayah.com";
+                    String ayahUrl = "https://" + host + "/data/Yasser_Ad-Dussary_128kbps/" + fileKey + ".mp3";
+                    downloadBinaryFile(ayahUrl, ayahAudioFile);
                 }
-
-                if (!audioFile.exists() || audioFile.length() < 1000) {
-                    String audioHost = "server10.mp3quran.net";
-                    String audioUrl = "https://" + audioHost + "/bader/Rewayat-Hafs-A-n-Assem/" + surahCode + ".mp3";
-                    downloadBinaryFile(audioUrl, audioFile);
-                }
-
-                int startMs = 0;
-                int endMs = -1;
-                if (timingJsonStr != null) {
-                    org.json.JSONArray arr = new org.json.JSONArray(timingJsonStr);
-                    for (int i = 0; i < arr.length(); i++) {
-                        org.json.JSONObject obj = arr.getJSONObject(i);
-                        if (obj.optInt("ayah") == ayah) {
-                            startMs = obj.optInt("start_time", 0);
-                            endMs = obj.optInt("end_time", -1);
-                            break;
-                        }
-                    }
-                }
-
-                final int fStart = startMs;
-                final int fEnd = endMs;
 
                 audioHandler.post(() -> {
                     if (!isPlayingAudio) return;
                     try {
                         if (mediaPlayer != null) mediaPlayer.release();
                         mediaPlayer = new MediaPlayer();
-                        mediaPlayer.setDataSource(audioFile.getAbsolutePath());
+                        mediaPlayer.setDataSource(ayahAudioFile.getAbsolutePath());
                         mediaPlayer.prepare();
-                        if (fStart > 0) mediaPlayer.seekTo(fStart);
                         mediaPlayer.start();
                         iconView.setText("⏹️");
 
                         mediaPlayer.setOnCompletionListener(mp -> stopAudio());
-
-                        if (fEnd > fStart) {
-                            int duration = fEnd - fStart;
-                            audioHandler.postDelayed(this::stopAudio, duration);
-                        }
                     } catch (Exception ex) {
                         stopAudio();
-                        Toast.makeText(OverlayService.this, "تعذر تشغيل الصوت", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(OverlayService.this, "تعذر تشغيل صوت الآية", Toast.LENGTH_SHORT).show();
                     }
                 });
 
             } catch (Exception e) {
                 audioHandler.post(() -> {
                     stopAudio();
-                    Toast.makeText(OverlayService.this, "تأكد من الاتصال بالإنترنت لسماع السورة لأول مرة", Toast.LENGTH_LONG).show();
+                    Toast.makeText(OverlayService.this, "تأكد من الاتصال بالإنترنت لسماع الآية لأول مرة", Toast.LENGTH_LONG).show();
                 });
             }
         }).start();
@@ -550,6 +508,7 @@ public class OverlayService extends Service {
         }
         if (currentAudioIcon != null) currentAudioIcon.setText("🔊");
     }
+
 
     private String downloadString(String urlStr) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
