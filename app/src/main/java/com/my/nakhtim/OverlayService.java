@@ -312,8 +312,9 @@ public class OverlayService extends Service {
             popup.setOnMenuItemClickListener(item -> {
                 List<String> d = getFormattedAyah(currentIndex);
                 int id = item.getItemId();
-                if (id == 1 || id == 2) {
+                                if (id == 1 || id == 2) {
                     final boolean prevTafsirState = isTafsirVisible;
+                    final int prevScrollHeight = scrollView.getLayoutParams().height;
                     tvTafsir.setVisibility(id == 2 ? View.VISIBLE : View.GONE);
                     btnAudioIcon.setVisibility(View.INVISIBLE);
                     btnShareIcon.setVisibility(View.INVISIBLE);
@@ -321,20 +322,27 @@ public class OverlayService extends Service {
                     navRow.setVisibility(View.GONE);
                     actionRow.setVisibility(View.GONE);
 
+                    scrollView.getLayoutParams().height = LinearLayout.LayoutParams.WRAP_CONTENT;
+                    scrollView.requestLayout();
+                    card.requestLayout();
+
                     card.postDelayed(() -> {
                         saveAndShareCardImage(card);
+                        scrollView.getLayoutParams().height = prevScrollHeight;
+                        scrollView.requestLayout();
                         tvTafsir.setVisibility(prevTafsirState ? View.VISIBLE : View.GONE);
                         btnAudioIcon.setVisibility(View.VISIBLE);
                         btnShareIcon.setVisibility(View.VISIBLE);
                         btnTafsir.setVisibility(View.VISIBLE);
                         navRow.setVisibility(View.VISIBLE);
                         actionRow.setVisibility(View.VISIBLE);
-                    }, 150);
+                    }, 250);
                 } else if (id == 3) {
                     copyToClipboard("﴿" + d.get(1) + "﴾\n[" + d.get(0) + "]");
                 } else if (id == 4) {
                     copyToClipboard("﴿" + d.get(1) + "﴾\n[" + d.get(0) + "]\n\n📖 التفسير الميسر:\n" + d.get(2));
                 }
+
                 return true;
             });
             popup.show();
@@ -438,46 +446,93 @@ public class OverlayService extends Service {
         }
     }
 
-    private void playBadrAlTurkiAyah(int surah, int ayah, TextView iconView) {
+        private void playBadrAlTurkiAyah(int surah, int ayah, TextView iconView) {
         isPlayingAudio = true;
         iconView.setText("⏳");
 
         new Thread(() -> {
             try {
-                String surahCode = String.format(Locale.US, "%03d", surah);
-                String ayahCode = String.format(Locale.US, "%03d", ayah);
-                String fileKey = surahCode + ayahCode;
-                File cacheDir = new File(getFilesDir(), "badr_ayat_cache");
-                if (!cacheDir.exists()) cacheDir.mkdirs();
-                File ayahAudioFile = new File(cacheDir, fileKey + ".mp3");
-
-                if (!ayahAudioFile.exists() || ayahAudioFile.length() < 500) {
-                    String host = "everyayah.com";
-                    String ayahUrl = "https://" + host + "/data/Badr_Al_Turki_128kbps/" + fileKey + ".mp3";
-                    downloadBinaryFile(ayahUrl, ayahAudioFile);
+                String apiHost = "mp3quran.net";
+                String recitersJson = downloadString("https://" + apiHost + "/api/v3/reciters?language=ar");
+                int readId = -1;
+                org.json.JSONArray reciters = new org.json.JSONObject(recitersJson).getJSONArray("reciters");
+                for (int i = 0; i < reciters.length(); i++) {
+                    org.json.JSONObject r = reciters.getJSONObject(i);
+                    if (r.optString("name").contains("بدر") && r.optString("name").contains("التركي")) {
+                        org.json.JSONArray moshaf = r.getJSONArray("moshaf");
+                        if (moshaf.length() > 0) {
+                            readId = moshaf.getJSONObject(0).getInt("id");
+                            break;
+                        }
+                    }
                 }
+
+                String surahCode = String.format(Locale.US, "%03d", surah);
+                File cacheDir = new File(getFilesDir(), "badr_cache");
+                if (!cacheDir.exists()) cacheDir.mkdirs();
+                File audioFile = new File(cacheDir, surahCode + ".mp3");
+                File timingFile = new File(cacheDir, surahCode + "_timing.json");
+
+                String timingJsonStr = null;
+                if (timingFile.exists() && timingFile.length() > 10) {
+                    timingJsonStr = readLocalFile(timingFile);
+                } else if (readId != -1) {
+                    timingJsonStr = downloadString("https://" + apiHost + "/api/v3/ayat_timing?surah=" + surah + "&read=" + readId);
+                    if (timingJsonStr != null && timingJsonStr.length() > 10) {
+                        saveLocalFile(timingFile, timingJsonStr);
+                    }
+                }
+
+                if (!audioFile.exists() || audioFile.length() < 1000) {
+                    String audioHost = "server10.mp3quran.net";
+                    String audioUrl = "https://" + audioHost + "/bader/Rewayat-Hafs-A-n-Assem/" + surahCode + ".mp3";
+                    downloadBinaryFile(audioUrl, audioFile);
+                }
+
+                int startMs = 0;
+                int endMs = -1;
+                if (timingJsonStr != null) {
+                    org.json.JSONArray arr = new org.json.JSONArray(timingJsonStr);
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject obj = arr.getJSONObject(i);
+                        if (obj.optInt("ayah") == ayah) {
+                            startMs = obj.optInt("start_time", 0);
+                            endMs = obj.optInt("end_time", -1);
+                            break;
+                        }
+                    }
+                }
+
+                final int fStart = startMs;
+                final int fEnd = endMs;
 
                 audioHandler.post(() -> {
                     if (!isPlayingAudio) return;
                     try {
                         if (mediaPlayer != null) mediaPlayer.release();
                         mediaPlayer = new MediaPlayer();
-                        mediaPlayer.setDataSource(ayahAudioFile.getAbsolutePath());
+                        mediaPlayer.setDataSource(audioFile.getAbsolutePath());
                         mediaPlayer.prepare();
+                        if (fStart > 0) mediaPlayer.seekTo(fStart);
                         mediaPlayer.start();
                         iconView.setText("⏹️");
 
                         mediaPlayer.setOnCompletionListener(mp -> stopAudio());
+
+                        if (fEnd > fStart) {
+                            int duration = fEnd - fStart;
+                            audioHandler.postDelayed(this::stopAudio, duration);
+                        }
                     } catch (Exception ex) {
                         stopAudio();
-                        Toast.makeText(OverlayService.this, "تعذر تشغيل صوت الآية", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(OverlayService.this, "تعذر تشغيل الصوت", Toast.LENGTH_SHORT).show();
                     }
                 });
 
             } catch (Exception e) {
                 audioHandler.post(() -> {
                     stopAudio();
-                    Toast.makeText(OverlayService.this, "يرجى الاتصال بالإنترنت لسماع الآية لأول مرة", Toast.LENGTH_LONG).show();
+                    Toast.makeText(OverlayService.this, "تأكد من الاتصال بالإنترنت لسماع السورة لأول مرة", Toast.LENGTH_LONG).show();
                 });
             }
         }).start();
@@ -485,6 +540,7 @@ public class OverlayService extends Service {
 
     private void stopAudio() {
         isPlayingAudio = false;
+        audioHandler.removeCallbacksAndMessages(null);
         if (mediaPlayer != null) {
             try {
                 if (mediaPlayer.isPlaying()) mediaPlayer.stop();
@@ -495,10 +551,22 @@ public class OverlayService extends Service {
         if (currentAudioIcon != null) currentAudioIcon.setText("🔊");
     }
 
+    private String downloadString(String urlStr) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(10000);
+        BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = in.readLine()) != null) sb.append(line);
+        in.close();
+        return sb.toString();
+    }
+
     private void downloadBinaryFile(String urlStr, File dest) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(15000);
-        conn.setReadTimeout(20000);
+        conn.setReadTimeout(30000);
         InputStream in = conn.getInputStream();
         FileOutputStream out = new FileOutputStream(dest);
         int data;
@@ -506,6 +574,22 @@ public class OverlayService extends Service {
         out.close();
         in.close();
     }
+
+    private void saveLocalFile(File file, String content) throws Exception {
+        FileOutputStream out = new FileOutputStream(file);
+        out.write(content.getBytes("UTF-8"));
+        out.close();
+    }
+
+    private String readLocalFile(File file) throws Exception {
+        BufferedReader in = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(file), "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = in.readLine()) != null) sb.append(line);
+        in.close();
+        return sb.toString();
+    }
+
 
     private Button createStyledButton(String text, String bgColor, String textColor) {
         Button btn = new Button(this);
