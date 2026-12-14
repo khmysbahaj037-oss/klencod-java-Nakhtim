@@ -131,7 +131,8 @@ public class OverlayService extends Service {
         String tafsirText = "التفسير غير متوفر.";
         if (!tafsirList.isEmpty() && safeIdx < tafsirList.size()) {
             List<String> tParts = Arrays.asList(tafsirList.get(safeIdx).split("\\|", 3));
-            tafsirText = (tParts.size() == 3) ? tParts[2].trim() : tafsirList.get(safeIdx);
+                        tafsirText = (tParts.size() == 3) ? tParts.get(2).trim() : tafsirList.get(safeIdx);
+
         }
         if (parts.size() == 3) {
             int sNum = Integer.parseInt(parts.get(0).trim());
