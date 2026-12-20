@@ -199,9 +199,9 @@ public class OverlayService extends Service {
         return 0;
     }
 
-    private List<String> getFormattedAyah(int index) {
+        private List<String> getFormattedAyah(int index) {
         if (quranList.isEmpty()) {
-            return Arrays.asList("سُورَةُ الفَاتِحَةِ", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  ﴿١﴾", "التفسير غير متوفر", "1", "1", "الجزء الأول", "١");
+            return Arrays.asList("سُورَةُ الفَاتِحَةِ", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ \u06DD١", "التفسير غير متوفر", "1", "1", "الجزء الأول", "١");
         }
         int safeIdx = Math.floorMod(index, quranList.size());
         String raw = quranList.get(safeIdx);
@@ -217,12 +217,19 @@ public class OverlayService extends Service {
             String sName = (sNum >= 1 && sNum <= 114) ? surahNames.get(sNum - 1) : "";
             String ayahNumRaw = parts.get(1).trim();
             String ayahNumAr = toArabicDigits(ayahNumRaw);
-            String fullAyahWithBadge = parts.get(2).trim() + "  ﴿" + ayahNumAr + "﴾";
+            
+            String cleanText = parts.get(2).trim()
+                    .replaceAll("[\\u06DF\\u06E0\\u06E1\\u06E2\\u06E5\\u06E6\\u06E9\\u06EA\\u06EB\\u06EC\\u06ED\\u06DD\\u06DE\\uFD3E\\uFD3F]", "")
+                    .replace("  ", " ")
+                    .trim();
+            
+            String fullAyahWithBadge = cleanText + "  \u06DD" + ayahNumAr;
             String juzName = getJuzName(sNum, aNum);
             return Arrays.asList("سُورَةُ " + sName, fullAyahWithBadge, tafsirText, parts.get(0).trim(), ayahNumRaw, juzName, ayahNumAr);
         }
         return Arrays.asList("آية", raw, tafsirText, "1", "1", "الجزء الأول", "١");
     }
+
 
     private void startForegroundNotification() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -267,7 +274,8 @@ public class OverlayService extends Service {
         topMetaRow.setPadding(12, 4, 12, 12);
 
         TextView tvAyahBadgeTop = new TextView(this);
-        tvAyahBadgeTop.setText("آيَةُ  ﴿" + initialData.get(6) + "﴾");
+                tvAyahBadgeTop.setText("آيَةُ  \u06DD" + initialData.get(6));
+
         tvAyahBadgeTop.setTextColor(Color.parseColor(night ? "#8AB89E" : "#3E5C47"));
         tvAyahBadgeTop.setTextSize(14);
         tvAyahBadgeTop.setTypeface(quranFont, Typeface.BOLD);
