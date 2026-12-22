@@ -84,6 +84,21 @@ public class OverlayService extends Service {
         "المسد","الإخلاص","الفلق","الناس"
     );
 
+    private final String[] juzNames = {
+        "الجزء الأول","الجزء الثاني","الجزء الثالث","الجزء الرابع","الجزء الخامس",
+        "الجزء السادس","الجزء السابع","الجزء الثامن","الجزء التاسع","الجزء العاشر",
+        "الجزء الحادي عشر","الجزء الثاني عشر","الجزء الثالث عشر","الجزء الرابع عشر","الجزء الخامس عشر",
+        "الجزء السادس عشر","الجزء السابع عشر","الجزء الثامن عشر","الجزء التاسع عشر","الجزء العشرون",
+        "الجزء الحادي والعشرون","الجزء الثاني والعشرون","الجزء الثالث والعشرون","الجزء الرابع والعشرون","الجزء الخامس والعشرون",
+        "الجزء السادس والعشرون","الجزء السابع والعشرون","الجزء الثامن والعشرون","الجزء التاسع والعشرون","الجزء الثلاثون"
+    };
+
+    private final int[][] juzStarts = {
+        {1,1},{2,142},{2,253},{3,93},{4,24},{4,148},{5,82},{6,111},{7,88},{8,41},
+        {9,93},{11,6},{12,53},{15,1},{17,1},{18,75},{21,1},{23,1},{25,21},{27,56},
+        {29,46},{33,31},{36,28},{39,32},{41,47},{46,1},{51,31},{58,1},{67,1},{78,1}
+    };
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForegroundNotification();
@@ -126,6 +141,18 @@ public class OverlayService extends Service {
         return (hour >= 18 || hour < 6);
     }
 
+    private String getJuzName(int surah, int ayah) {
+        int juzIdx = 0;
+        for (int i = 0; i < juzStarts.length; i++) {
+            if (surah > juzStarts[i][0] || (surah == juzStarts[i][0] && ayah >= juzStarts[i][1])) {
+                juzIdx = i;
+            } else {
+                break;
+            }
+        }
+        return juzNames[juzIdx];
+    }
+
     private String toArabicDigits(String numberStr) {
         char[] arabicChars = {'٠','١','٢','٣','٤','٥','٦','٧','٨','٩'};
         StringBuilder builder = new StringBuilder();
@@ -161,9 +188,7 @@ public class OverlayService extends Service {
                     if (s == targetSurah) {
                         if (firstAyahOfSurah == -1) firstAyahOfSurah = i;
                         lastAyahOfSurah = i;
-                        if (a == targetAyah) {
-                            return i;
-                        }
+                        if (a == targetAyah) return i;
                     }
                 } catch (NumberFormatException ignored) {}
             }
@@ -173,9 +198,25 @@ public class OverlayService extends Service {
         return 0;
     }
 
+    private String cleanBasmalaFromAyah(String text) {
+        String trimmed = text.trim();
+        String[] prefixes = {
+            "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+            "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+            "بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ",
+            "بسم الله الرحمن الرحيم"
+        };
+        for (String p : prefixes) {
+            if (trimmed.startsWith(p)) {
+                return trimmed.substring(p.length()).trim();
+            }
+        }
+        return trimmed;
+    }
+
     private List<String> getFormattedAyah(int index) {
         if (quranList.isEmpty()) {
-            return Arrays.asList("سُورَةُ الفاتحة • آية ١", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  ﴿١﴾", "التفسير غير متوفر", "1", "1", "");
+            return Arrays.asList("سُورَةُ الفاتحة", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  ﴿١﴾", "التفسير غير متوفر", "1", "1", "", "الجزء الأول", "آيَةُ ﴿١﴾");
         }
         int safeIdx = Math.floorMod(index, quranList.size());
         String raw = quranList.get(safeIdx);
@@ -192,13 +233,20 @@ public class OverlayService extends Service {
             int aNum = 1;
             try { aNum = Integer.parseInt(ayahNumRaw); } catch (Exception ignored) {}
             String ayahNumAr = toArabicDigits(ayahNumRaw);
-            String fullAyahWithBadge = parts.get(2).trim() + "  ﴿" + ayahNumAr + "﴾";
-            String headerTitle = "سُورَةُ " + sName + "  •  آية " + ayahNumAr;
-            // إظهار البسملة فوق الآية الأولى من كل سورة ما عدا الفاتحة (1) والتوبة (9)
-            String basmala = (aNum == 1 && sNum != 1 && sNum != 9) ? "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" : "";
-            return Arrays.asList(headerTitle, fullAyahWithBadge, tafsirText, parts.get(0).trim(), ayahNumRaw, basmala);
+
+            String ayahBody = parts.get(2).trim();
+            String basmala = "";
+            if (aNum == 1 && sNum != 1 && sNum != 9) {
+                basmala = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+                ayahBody = cleanBasmalaFromAyah(ayahBody);
+            }
+
+            String fullAyahWithBadge = ayahBody + "  ﴿" + ayahNumAr + "﴾";
+            String juzTitle = getJuzName(sNum, aNum);
+            String ayahHeaderBadge = "آيَةُ ﴿" + ayahNumAr + "﴾";
+            return Arrays.asList("سُورَةُ " + sName, fullAyahWithBadge, tafsirText, parts.get(0).trim(), ayahNumRaw, basmala, juzTitle, ayahHeaderBadge);
         }
-        return Arrays.asList("آية", raw, tafsirText, "1", "1", "");
+        return Arrays.asList("آية", raw, tafsirText, "1", "1", "", "الجزء الأول", "آيَةُ ﴿١﴾");
     }
 
     private void startForegroundNotification() {
@@ -224,41 +272,70 @@ public class OverlayService extends Service {
         Typeface quranFont = getQuranTypeface();
 
         LinearLayout wrapper = new LinearLayout(this);
-        wrapper.setPadding(30, 30, 30, 30);
+        wrapper.setPadding(28, 28, 28, 28);
         wrapper.setGravity(Gravity.CENTER);
 
         final LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(38, 42, 38, 40);
+        card.setPadding(36, 32, 36, 36);
         GradientDrawable bg = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                night ? new int[]{Color.parseColor("#143627"), Color.parseColor("#0B2017")}
+                night ? new int[]{Color.parseColor("#181A19"), Color.parseColor("#101211")}
                       : new int[]{Color.parseColor("#FDFBF7"), Color.parseColor("#F5EEDB")}
         );
-        bg.setCornerRadius(42f);
-        bg.setStroke(4, Color.parseColor(night ? "#D4AF37" : "#1B5E3A"));
+        bg.setCornerRadius(40f);
+        bg.setStroke(3, Color.parseColor(night ? "#3A423E" : "#1B5E3A"));
         card.setBackground(bg);
 
+        List<String> initialData = getFormattedAyah(currentIndex);
+
+        // الشريط العلوي الأول: اسم الجزء على اليمين ورقم الآية الكبير الواضح على اليسار
+        LinearLayout topMetaRow = new LinearLayout(this);
+        topMetaRow.setOrientation(LinearLayout.HORIZONTAL);
+        topMetaRow.setGravity(Gravity.CENTER_VERTICAL);
+        topMetaRow.setPadding(12, 0, 12, 14);
+
+        final TextView tvAyahTopBadge = new TextView(this);
+        tvAyahTopBadge.setText(initialData.get(7));
+        tvAyahTopBadge.setTextColor(Color.parseColor(night ? "#E5C158" : "#0F4C2E"));
+        tvAyahTopBadge.setTextSize(19);
+        tvAyahTopBadge.setTypeface(quranFont, Typeface.BOLD);
+        tvAyahTopBadge.setGravity(Gravity.LEFT);
+        tvAyahTopBadge.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        final TextView tvJuzTop = new TextView(this);
+        tvJuzTop.setText(initialData.get(6));
+        tvJuzTop.setTextColor(Color.parseColor(night ? "#D0D5D2" : "#3E3524"));
+        tvJuzTop.setTextSize(17);
+        tvJuzTop.setTypeface(quranFont, Typeface.BOLD);
+        tvJuzTop.setGravity(Gravity.RIGHT);
+        tvJuzTop.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        topMetaRow.addView(tvAyahTopBadge);
+        topMetaRow.addView(tvJuzTop);
+
+        // الشريط الثاني: برواز اسم السورة مع زر الصوت والمشاركة
         LinearLayout headerRow = new LinearLayout(this);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        headerRow.setPadding(16, 14, 16, 14);
+        headerRow.setPadding(16, 12, 16, 12);
         GradientDrawable headerBanner = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                night ? new int[]{Color.parseColor("#1E4D38"), Color.parseColor("#143627"), Color.parseColor("#1E4D38")}
+                night ? new int[]{Color.parseColor("#222825"), Color.parseColor("#1A201D"), Color.parseColor("#222825")}
                       : new int[]{Color.parseColor("#E6F2EC"), Color.parseColor("#FBF6E8"), Color.parseColor("#E6F2EC")}
         );
         headerBanner.setCornerRadius(24f);
-        headerBanner.setStroke(3, Color.parseColor(night ? "#D4AF37" : "#1B5E3A"));
+        headerBanner.setStroke(2, Color.parseColor(night ? "#4A544E" : "#1B5E3A"));
         headerRow.setBackground(headerBanner);
 
         final TextView btnAudioIcon = createMiniIcon("🔊", night);
         currentAudioIcon = btnAudioIcon;
 
-        List<String> initialData = getFormattedAyah(currentIndex);
         final TextView tvHeader = new TextView(this);
-        tvHeader.setText("❁ " + initialData.get(0) + " ▾ ❁");
-        tvHeader.setTextColor(Color.parseColor(night ? "#FFD166" : "#0F4C2E"));
+        tvHeader.setText("❁  " + initialData.get(0) + " ▾  ❁");
+        tvHeader.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#143627"));
         tvHeader.setTextSize(20);
         tvHeader.setTypeface(quranFont, Typeface.BOLD);
         tvHeader.setGravity(Gravity.CENTER);
@@ -276,9 +353,9 @@ public class OverlayService extends Service {
         pickerBox.setOrientation(LinearLayout.VERTICAL);
         pickerBox.setPadding(24, 22, 24, 22);
         GradientDrawable pickerBg = new GradientDrawable();
-        pickerBg.setColor(Color.parseColor(night ? "#0D291D" : "#EFE5CC"));
+        pickerBg.setColor(Color.parseColor(night ? "#222825" : "#EFE5CC"));
         pickerBg.setCornerRadius(24f);
-        pickerBg.setStroke(2, Color.parseColor(night ? "#D4AF37" : "#1B5E3A"));
+        pickerBg.setStroke(2, Color.parseColor(night ? "#E5C158" : "#1B5E3A"));
         pickerBox.setBackground(pickerBg);
         LinearLayout.LayoutParams pickerBoxParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -288,7 +365,7 @@ public class OverlayService extends Service {
 
         TextView tvPickerTitle = new TextView(this);
         tvPickerTitle.setText("انتقال سريع إلى سورة وآية:");
-        tvPickerTitle.setTextColor(Color.parseColor(night ? "#D4AF37" : "#143627"));
+        tvPickerTitle.setTextColor(Color.parseColor(night ? "#E5C158" : "#143627"));
         tvPickerTitle.setTextSize(15);
         tvPickerTitle.setTypeface(null, Typeface.BOLD);
         tvPickerTitle.setGravity(Gravity.CENTER);
@@ -337,8 +414,8 @@ public class OverlayService extends Service {
         pickerInputsRow.addView(etAyahNum);
 
         Button btnGoAyah = createStyledButton("انتقال وحفظ الموضع ✓",
-                night ? "#D4AF37" : "#1B5E3A",
-                night ? "#081C15" : "#FFFFFF", night);
+                night ? "#234937" : "#1B5E3A",
+                "#FFFFFF", night);
         LinearLayout.LayoutParams goParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         goParams.setMargins(6, 14, 6, 0);
@@ -349,10 +426,10 @@ public class OverlayService extends Service {
         pickerBox.addView(btnGoAyah);
 
         ScrollView scrollView = new ScrollView(this);
-        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.45);
+        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.43);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, maxHeight);
-        scrollParams.setMargins(0, 18, 0, 22);
+        scrollParams.setMargins(0, 16, 0, 20);
         scrollView.setLayoutParams(scrollParams);
 
         LinearLayout contentBox = new LinearLayout(this);
@@ -361,11 +438,11 @@ public class OverlayService extends Service {
 
         // البسملة المستقلة فوق الآية الأولى من السورة
         final TextView tvBasmala = new TextView(this);
-        tvBasmala.setTextColor(Color.parseColor(night ? "#D4AF37" : "#1B5E3A"));
+        tvBasmala.setTextColor(Color.parseColor(night ? "#E5C158" : "#1B5E3A"));
         tvBasmala.setTextSize(21);
         tvBasmala.setTypeface(quranFont, Typeface.BOLD);
         tvBasmala.setGravity(Gravity.CENTER);
-        tvBasmala.setPadding(10, 6, 10, 12);
+        tvBasmala.setPadding(10, 4, 10, 14);
         if (initialData.get(5).isEmpty()) {
             tvBasmala.setVisibility(View.GONE);
         } else {
@@ -375,24 +452,24 @@ public class OverlayService extends Service {
 
         final TextView tvAyah = new TextView(this);
         tvAyah.setText(initialData.get(1));
-        tvAyah.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#141414"));
+        tvAyah.setTextColor(Color.parseColor(night ? "#F2F4F3" : "#141414"));
         tvAyah.setTextSize(25);
         tvAyah.setTypeface(quranFont);
         tvAyah.setLineSpacing(18f, 1.25f);
         tvAyah.setGravity(Gravity.CENTER);
-        tvAyah.setPadding(12, 8, 12, 18);
+        tvAyah.setPadding(12, 6, 12, 18);
 
         final TextView tvTafsir = new TextView(this);
         tvTafsir.setText("التفسير الميسر:\n" + initialData.get(2));
-        tvTafsir.setTextColor(Color.parseColor(night ? "#FDE68A" : "#2C2416"));
+        tvTafsir.setTextColor(Color.parseColor(night ? "#E8DFC5" : "#2C2416"));
         tvTafsir.setTextSize(17);
         tvTafsir.setLineSpacing(10f, 1.15f);
         tvTafsir.setGravity(Gravity.CENTER);
         tvTafsir.setPadding(24, 22, 24, 22);
         GradientDrawable tafsirBg = new GradientDrawable();
-        tafsirBg.setColor(Color.parseColor(night ? "#081C15" : "#EFE5CC"));
+        tafsirBg.setColor(Color.parseColor(night ? "#1F2421" : "#EFE5CC"));
         tafsirBg.setCornerRadius(22f);
-        tafsirBg.setStroke(2, Color.parseColor(night ? "#D4AF37" : "#C59B27"));
+        tafsirBg.setStroke(1, Color.parseColor(night ? "#4A544E" : "#C59B27"));
         tvTafsir.setBackground(tafsirBg);
         tvTafsir.setVisibility(View.GONE);
         contentBox.addView(tvBasmala);
@@ -428,7 +505,9 @@ public class OverlayService extends Service {
             prefs.edit().putInt("ayah_index", currentIndex).commit();
 
             List<String> d = getFormattedAyah(currentIndex);
-            tvHeader.setText("❁ " + d.get(0) + " ▾ ❁");
+            tvJuzTop.setText(d.get(6));
+            tvAyahTopBadge.setText(d.get(7));
+            tvHeader.setText("❁  " + d.get(0) + " ▾  ❁");
             if (d.get(5).isEmpty()) {
                 tvBasmala.setVisibility(View.GONE);
             } else {
@@ -439,14 +518,14 @@ public class OverlayService extends Service {
             tvTafsir.setText("التفسير الميسر:\n" + d.get(2));
             scrollView.scrollTo(0, 0);
             pickerBox.setVisibility(View.GONE);
-            Toast.makeText(this, "تم الحفظ: " + d.get(0) + " ✓", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تم الحفظ: " + d.get(0) + " (" + d.get(7) + ") ✓", Toast.LENGTH_SHORT).show();
         });
         final Button btnTafsir = createStyledButton("التفسير الميسر 📖",
-                night ? "#173F2E" : "#EFE5CC",
-                night ? "#FFD166" : "#1B5E3A", night);
+                night ? "#222825" : "#EFE5CC",
+                night ? "#E5C158" : "#1B5E3A", night);
         LinearLayout.LayoutParams tafsirBtnParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tafsirBtnParams.setMargins(8, 0, 8, 18);
+        tafsirBtnParams.setMargins(8, 0, 8, 16);
         btnTafsir.setLayoutParams(tafsirBtnParams);
 
         btnTafsir.setOnClickListener(v -> {
@@ -458,14 +537,14 @@ public class OverlayService extends Service {
         final LinearLayout navRow = new LinearLayout(this);
         navRow.setOrientation(LinearLayout.HORIZONTAL);
         navRow.setGravity(Gravity.CENTER);
-        navRow.setPadding(0, 0, 0, 16);
+        navRow.setPadding(0, 0, 0, 14);
 
         Button btnPrev = createStyledButton("السابقة",
-                night ? "#1E4D38" : "#E6EFEA",
-                night ? "#B7E4C7" : "#143627", night);
+                night ? "#222825" : "#E6EFEA",
+                night ? "#E2E6E4" : "#143627", night);
         Button btnNext = createStyledButton("التالية",
-                night ? "#1E4D38" : "#E6EFEA",
-                night ? "#B7E4C7" : "#143627", night);
+                night ? "#222825" : "#E6EFEA",
+                night ? "#E2E6E4" : "#143627", night);
         LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         navParams.setMargins(8, 0, 8, 0);
@@ -477,7 +556,9 @@ public class OverlayService extends Service {
             currentIndex = Math.floorMod(currentIndex - 1, Math.max(1, quranList.size()));
             prefs.edit().putInt("ayah_index", currentIndex).commit();
             List<String> d = getFormattedAyah(currentIndex);
-            tvHeader.setText("❁ " + d.get(0) + " ▾ ❁");
+            tvJuzTop.setText(d.get(6));
+            tvAyahTopBadge.setText(d.get(7));
+            tvHeader.setText("❁  " + d.get(0) + " ▾  ❁");
             if (d.get(5).isEmpty()) {
                 tvBasmala.setVisibility(View.GONE);
             } else {
@@ -493,7 +574,9 @@ public class OverlayService extends Service {
             currentIndex = Math.floorMod(currentIndex + 1, Math.max(1, quranList.size()));
             prefs.edit().putInt("ayah_index", currentIndex).commit();
             List<String> d = getFormattedAyah(currentIndex);
-            tvHeader.setText("❁ " + d.get(0) + " ▾ ❁");
+            tvJuzTop.setText(d.get(6));
+            tvAyahTopBadge.setText(d.get(7));
+            tvHeader.setText("❁  " + d.get(0) + " ▾  ❁");
             if (d.get(5).isEmpty()) {
                 tvBasmala.setVisibility(View.GONE);
             } else {
@@ -512,11 +595,11 @@ public class OverlayService extends Service {
         actionRow.setGravity(Gravity.CENTER);
 
         Button btnDone = createStyledButton("قرأتها ✓",
-                night ? "#D4AF37" : "#1B5E3A",
-                night ? "#081C15" : "#FFFFFF", night);
+                night ? "#1F4D36" : "#1B5E3A",
+                "#FFFFFF", night);
         Button btnPostpone = createStyledButton("تأجيل ⏳",
-                night ? "#2D3A3A" : "#D9CFB8",
-                night ? "#E0E0E0" : "#3E3524", night);
+                night ? "#262B28" : "#D9CFB8",
+                night ? "#D0D5D2" : "#3E3524", night);
         LinearLayout.LayoutParams actParams = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         actParams.setMargins(8, 0, 8, 0);
@@ -550,7 +633,7 @@ public class OverlayService extends Service {
                     final boolean prevTafsirState = isTafsirVisible;
                     final int prevScrollHeight = scrollView.getLayoutParams().height;
                     pickerBox.setVisibility(View.GONE);
-                    tvHeader.setText("❁ " + d.get(0) + " ❁");
+                    tvHeader.setText("❁  " + d.get(0) + "  ❁");
                     tvTafsir.setVisibility(id == 2 ? View.VISIBLE : View.GONE);
                     btnAudioIcon.setVisibility(View.INVISIBLE);
                     btnShareIcon.setVisibility(View.INVISIBLE);
@@ -566,7 +649,7 @@ public class OverlayService extends Service {
                         saveAndShareCardImage(card);
                         scrollView.getLayoutParams().height = prevScrollHeight;
                         scrollView.requestLayout();
-                        tvHeader.setText("❁ " + d.get(0) + " ▾ ❁");
+                        tvHeader.setText("❁  " + d.get(0) + " ▾  ❁");
                         tvTafsir.setVisibility(prevTafsirState ? View.VISIBLE : View.GONE);
                         btnAudioIcon.setVisibility(View.VISIBLE);
                         btnShareIcon.setVisibility(View.VISIBLE);
@@ -594,6 +677,7 @@ public class OverlayService extends Service {
             }
         });
 
+        card.addView(topMetaRow);
         card.addView(headerRow);
         card.addView(pickerBox);
         card.addView(scrollView);
@@ -624,9 +708,9 @@ public class OverlayService extends Service {
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(18, 8, 18, 8);
         GradientDrawable shape = new GradientDrawable();
-        shape.setColor(Color.parseColor(night ? "#1E4D38" : "#FDFBF7"));
+        shape.setColor(Color.parseColor(night ? "#181A19" : "#FDFBF7"));
         shape.setCornerRadius(100f);
-        shape.setStroke(2, Color.parseColor(night ? "#D4AF37" : "#C59B27"));
+        shape.setStroke(1, Color.parseColor(night ? "#4A544E" : "#C59B27"));
         tv.setBackground(shape);
         return tv;
     }
@@ -792,7 +876,7 @@ public class OverlayService extends Service {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(Color.parseColor(bgColor));
         shape.setCornerRadius(25f);
-        shape.setStroke(2, Color.parseColor(night ? "#D4AF37" : "#C59B27"));
+        shape.setStroke(1, Color.parseColor(night ? "#4A544E" : "#C59B27"));
         btn.setBackground(shape);
         return btn;
     }
