@@ -198,25 +198,28 @@ public class OverlayService extends Service {
         return 0;
     }
 
-    private String cleanBasmalaFromAyah(String text) {
-        String trimmed = text.trim();
-        String[] prefixes = {
-            "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-            "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-            "بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ",
-            "بسم الله الرحمن الرحيم"
-        };
-        for (String p : prefixes) {
-            if (trimmed.startsWith(p)) {
-                return trimmed.substring(p.length()).trim();
+    private String[] splitBasmalaAndAyah(String rawText) {
+        String trimmed = rawText.trim();
+        String plain = trimmed.replaceAll("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]", "")
+                              .replace("ٱ", "ا").replace("أ", "ا").replace("إ", "ا");
+        if (plain.startsWith("بسم الله الرحمن الرحيم")) {
+            String[] words = trimmed.split("\\s+");
+            if (words.length > 4) {
+                String basmalaPart = words[0] + " " + words[1] + " " + words[2] + " " + words[3];
+                StringBuilder restAyah = new StringBuilder();
+                for (int i = 4; i < words.length; i++) {
+                    if (i > 4) restAyah.append(" ");
+                    restAyah.append(words[i]);
+                }
+                return new String[]{basmalaPart, restAyah.toString()};
             }
         }
-        return trimmed;
+        return new String[]{"بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", trimmed};
     }
 
     private List<String> getFormattedAyah(int index) {
         if (quranList.isEmpty()) {
-            return Arrays.asList("سُورَةُ الفاتحة", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  ﴿١﴾", "التفسير غير متوفر", "1", "1", "", "الجزء الأول", "آيَةُ ﴿١﴾");
+            return Arrays.asList("سُورَةُ الفاتحة", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  ﴿١﴾", "التفسير غير متوفر", "1", "1", "", "الجزء الأول", "١");
         }
         int safeIdx = Math.floorMod(index, quranList.size());
         String raw = quranList.get(safeIdx);
@@ -237,16 +240,16 @@ public class OverlayService extends Service {
             String ayahBody = parts.get(2).trim();
             String basmala = "";
             if (aNum == 1 && sNum != 1 && sNum != 9) {
-                basmala = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
-                ayahBody = cleanBasmalaFromAyah(ayahBody);
+                String[] splitResult = splitBasmalaAndAyah(ayahBody);
+                basmala = splitResult[0];
+                ayahBody = splitResult[1];
             }
 
             String fullAyahWithBadge = ayahBody + "  ﴿" + ayahNumAr + "﴾";
             String juzTitle = getJuzName(sNum, aNum);
-            String ayahHeaderBadge = "آيَةُ ﴿" + ayahNumAr + "﴾";
-            return Arrays.asList("سُورَةُ " + sName, fullAyahWithBadge, tafsirText, parts.get(0).trim(), ayahNumRaw, basmala, juzTitle, ayahHeaderBadge);
+            return Arrays.asList("سُورَةُ " + sName, fullAyahWithBadge, tafsirText, parts.get(0).trim(), ayahNumRaw, basmala, juzTitle, ayahNumAr);
         }
-        return Arrays.asList("آية", raw, tafsirText, "1", "1", "", "الجزء الأول", "آيَةُ ﴿١﴾");
+        return Arrays.asList("آية", raw, tafsirText, "1", "1", "", "الجزء الأول", "١");
     }
 
     private void startForegroundNotification() {
@@ -289,25 +292,31 @@ public class OverlayService extends Service {
 
         List<String> initialData = getFormattedAyah(currentIndex);
 
-        // الشريط العلوي الأول: اسم الجزء على اليمين ورقم الآية الكبير الواضح على اليسار
+        // الشريط العلوي الأول: دائرة رقم الآية الكبير على اليسار واسم الجزء على اليمين
         LinearLayout topMetaRow = new LinearLayout(this);
         topMetaRow.setOrientation(LinearLayout.HORIZONTAL);
         topMetaRow.setGravity(Gravity.CENTER_VERTICAL);
-        topMetaRow.setPadding(12, 0, 12, 14);
+        topMetaRow.setPadding(12, 0, 12, 16);
 
         final TextView tvAyahTopBadge = new TextView(this);
         tvAyahTopBadge.setText(initialData.get(7));
-        tvAyahTopBadge.setTextColor(Color.parseColor(night ? "#E5C158" : "#0F4C2E"));
-        tvAyahTopBadge.setTextSize(19);
+        tvAyahTopBadge.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#0F4C2E"));
+        tvAyahTopBadge.setTextSize(26);
         tvAyahTopBadge.setTypeface(quranFont, Typeface.BOLD);
-        tvAyahTopBadge.setGravity(Gravity.LEFT);
-        tvAyahTopBadge.setLayoutParams(new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        tvAyahTopBadge.setGravity(Gravity.CENTER);
+        tvAyahTopBadge.setMinWidth(135);
+        tvAyahTopBadge.setMinHeight(135);
+        tvAyahTopBadge.setPadding(24, 14, 24, 14);
+        GradientDrawable ayahCircle = new GradientDrawable();
+        ayahCircle.setColor(Color.parseColor(night ? "#222825" : "#E6F2EC"));
+        ayahCircle.setCornerRadius(120f);
+        ayahCircle.setStroke(3, Color.parseColor(night ? "#5C6861" : "#1B5E3A"));
+        tvAyahTopBadge.setBackground(ayahCircle);
 
         final TextView tvJuzTop = new TextView(this);
         tvJuzTop.setText(initialData.get(6));
         tvJuzTop.setTextColor(Color.parseColor(night ? "#D0D5D2" : "#3E3524"));
-        tvJuzTop.setTextSize(17);
+        tvJuzTop.setTextSize(18);
         tvJuzTop.setTypeface(quranFont, Typeface.BOLD);
         tvJuzTop.setGravity(Gravity.RIGHT);
         tvJuzTop.setLayoutParams(new LinearLayout.LayoutParams(
@@ -355,7 +364,7 @@ public class OverlayService extends Service {
         GradientDrawable pickerBg = new GradientDrawable();
         pickerBg.setColor(Color.parseColor(night ? "#222825" : "#EFE5CC"));
         pickerBg.setCornerRadius(24f);
-        pickerBg.setStroke(2, Color.parseColor(night ? "#E5C158" : "#1B5E3A"));
+        pickerBg.setStroke(2, Color.parseColor(night ? "#5C6861" : "#1B5E3A"));
         pickerBox.setBackground(pickerBg);
         LinearLayout.LayoutParams pickerBoxParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -365,7 +374,7 @@ public class OverlayService extends Service {
 
         TextView tvPickerTitle = new TextView(this);
         tvPickerTitle.setText("انتقال سريع إلى سورة وآية:");
-        tvPickerTitle.setTextColor(Color.parseColor(night ? "#E5C158" : "#143627"));
+        tvPickerTitle.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#143627"));
         tvPickerTitle.setTextSize(15);
         tvPickerTitle.setTypeface(null, Typeface.BOLD);
         tvPickerTitle.setGravity(Gravity.CENTER);
@@ -436,11 +445,11 @@ public class OverlayService extends Service {
         contentBox.setOrientation(LinearLayout.VERTICAL);
         contentBox.setGravity(Gravity.CENTER);
 
-        // البسملة المستقلة فوق الآية الأولى من السورة
+        // البسملة المستقلة فوق الآية الأولى بنفس لون الآية تماماً
         final TextView tvBasmala = new TextView(this);
-        tvBasmala.setTextColor(Color.parseColor(night ? "#E5C158" : "#1B5E3A"));
-        tvBasmala.setTextSize(21);
-        tvBasmala.setTypeface(quranFont, Typeface.BOLD);
+        tvBasmala.setTextColor(Color.parseColor(night ? "#F2F4F3" : "#141414"));
+        tvBasmala.setTextSize(23);
+        tvBasmala.setTypeface(quranFont);
         tvBasmala.setGravity(Gravity.CENTER);
         tvBasmala.setPadding(10, 4, 10, 14);
         if (initialData.get(5).isEmpty()) {
@@ -518,7 +527,7 @@ public class OverlayService extends Service {
             tvTafsir.setText("التفسير الميسر:\n" + d.get(2));
             scrollView.scrollTo(0, 0);
             pickerBox.setVisibility(View.GONE);
-            Toast.makeText(this, "تم الحفظ: " + d.get(0) + " (" + d.get(7) + ") ✓", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تم الحفظ: " + d.get(0) + " (آية " + d.get(7) + ") ✓", Toast.LENGTH_SHORT).show();
         });
         final Button btnTafsir = createStyledButton("التفسير الميسر 📖",
                 night ? "#222825" : "#EFE5CC",
