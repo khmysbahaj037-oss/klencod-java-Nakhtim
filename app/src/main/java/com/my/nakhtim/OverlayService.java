@@ -84,14 +84,12 @@ public class OverlayService extends Service {
         "المسد","الإخلاص","الفلق","الناس"
     );
 
-    private final String[] juzNames = {
-        "الجزء ١","الجزء ٢","الجزء ٣","الجزء ٤","الجزء ٥",
-        "الجزء ٦","الجزء ٧","الجزء ٨","الجزء ٩","الجزء ١٠",
-        "الجزء ١١","الجزء ١٢","الجزء ١٣","الجزء ١٤","الجزء ١٥",
-        "الجزء ١٦","الجزء ١٧","الجزء ١٨","الجزء ١٩","الجزء ٢٠",
-        "الجزء ٢١","الجزء ٢٢","الجزء ٢٣","الجزء ٢٤","الجزء ٢٥",
-        "الجزء ٢٦","الجزء ٢٧","الجزء ٢٨","الجزء ٢٩","الجزء ٣٠"
+        private final String[] juzNames = {
+        "١","٢","٣","٤","٥","٦","٧","٨","٩","١٠",
+        "١١","١٢","١٣","١٤","١٥","١٦","١٧","١٨","١٩","٢٠",
+        "٢١","٢٢","٢٣","٢٤","٢٥","٢٦","٢٧","٢٨","٢٩","٣٠"
     };
+
 
     private final int[][] juzStarts = {
         {1,1},{2,142},{2,253},{3,93},{4,24},{4,148},{5,82},{6,111},{7,88},{8,41},
@@ -347,16 +345,26 @@ public class OverlayService extends Service {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         tvHeader.setLayoutParams(headerParams);
 
-        final TextView tvJuzTop = new TextView(this);
+                final TextView tvJuzTop = new TextView(this);
         tvJuzTop.setText(initialData.get(6));
-        tvJuzTop.setTextColor(Color.parseColor(night ? "#D5DDD8" : "#2D4236"));
-        tvJuzTop.setTextSize(12);
+        tvJuzTop.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#1F4E36"));
+        tvJuzTop.setTextSize(22);
         tvJuzTop.setTypeface(quranFont, Typeface.BOLD);
         tvJuzTop.setGravity(Gravity.CENTER);
+        tvJuzTop.setMinWidth(92);
+        tvJuzTop.setMinHeight(92);
+        tvJuzTop.setPadding(12, 6, 12, 6);
+        GradientDrawable juzCircle = new GradientDrawable();
+        juzCircle.setColor(Color.parseColor(night ? "#141916" : "#FFFFFF"));
+        juzCircle.setCornerRadius(100f);
+        juzCircle.setStroke(2, Color.parseColor(night ? "#4C6656" : "#1F4E36"));
+        tvJuzTop.setBackground(juzCircle);
         LinearLayout.LayoutParams juzParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         juzParams.setMargins(4, 0, 8, 0);
         tvJuzTop.setLayoutParams(juzParams);
+
+
 
         final TextView btnShareIcon = createMiniIcon("📤", night);
 
