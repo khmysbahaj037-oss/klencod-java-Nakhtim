@@ -84,12 +84,11 @@ public class OverlayService extends Service {
         "المسد","الإخلاص","الفلق","الناس"
     );
 
-        private final String[] juzNames = {
+    private final String[] juzNames = {
         "١","٢","٣","٤","٥","٦","٧","٨","٩","١٠",
         "١١","١٢","١٣","١٤","١٥","١٦","١٧","١٨","١٩","٢٠",
         "٢١","٢٢","٢٣","٢٤","٢٥","٢٦","٢٧","٢٨","٢٩","٣٠"
     };
-
 
     private final int[][] juzStarts = {
         {1,1},{2,142},{2,253},{3,93},{4,24},{4,148},{5,82},{6,111},{7,88},{8,41},
@@ -174,6 +173,7 @@ public class OverlayService extends Service {
         }
         return Typeface.DEFAULT;
     }
+
     private int findAyahIndex(int targetSurah, int targetAyah) {
         int firstAyahOfSurah = -1;
         int lastAyahOfSurah = -1;
@@ -195,7 +195,6 @@ public class OverlayService extends Service {
         if (lastAyahOfSurah != -1) return lastAyahOfSurah;
         return 0;
     }
-
     private String cleanQuranDisplayText(String rawText) {
         return rawText.replace("\u06DF", "")
                       .replace("\u06E0", "")
@@ -225,7 +224,7 @@ public class OverlayService extends Service {
 
     private List<String> getFormattedAyah(int index) {
         if (quranList.isEmpty()) {
-            return Arrays.asList("سُورَةُ الفاتحة", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴿١﴾", "التفسير غير متوفر", "1", "1", "", "الجزء ١", "١");
+            return Arrays.asList("سُورَةُ الفاتحة", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴿١﴾", "التفسير غير متوفر", "1", "1", "", "١", "١");
         }
         int safeIdx = Math.floorMod(index, quranList.size());
         String raw = quranList.get(safeIdx);
@@ -255,7 +254,7 @@ public class OverlayService extends Service {
             String juzTitle = getJuzName(sNum, aNum);
             return Arrays.asList("سُورَةُ " + sName, fullAyahWithEndBadge, tafsirText, parts.get(0).trim(), ayahNumRaw, basmala, juzTitle, ayahNumAr);
         }
-        return Arrays.asList("آية", cleanQuranDisplayText(raw), tafsirText, "1", "1", "", "الجزء ١", "١");
+        return Arrays.asList("آية", cleanQuranDisplayText(raw), tafsirText, "1", "1", "", "١", "١");
     }
 
     private void startForegroundNotification() {
@@ -298,7 +297,7 @@ public class OverlayService extends Service {
 
         List<String> initialData = getFormattedAyah(currentIndex);
 
-        // الشريط العلوي: [🔊] (٦٤)  سورة آل عمران ▾  الجزء ٣ [📤]
+        // الشريط العلوي: [🔊] (٢٨)  سورة آل عمران ▾  الجزء (٣) [📤]
         LinearLayout headerRow = new LinearLayout(this);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -318,8 +317,8 @@ public class OverlayService extends Service {
         final TextView tvAyahTopBadge = new TextView(this);
         tvAyahTopBadge.setText(initialData.get(7));
         tvAyahTopBadge.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#1F4E36"));
-        tvAyahTopBadge.setTextSize(22);
-        tvAyahTopBadge.setTypeface(quranFont, Typeface.BOLD);
+        tvAyahTopBadge.setTextSize(21);
+        tvAyahTopBadge.setTypeface(Typeface.DEFAULT_BOLD);
         tvAyahTopBadge.setGravity(Gravity.CENTER);
         tvAyahTopBadge.setMinWidth(92);
         tvAyahTopBadge.setMinHeight(92);
@@ -345,11 +344,19 @@ public class OverlayService extends Service {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         tvHeader.setLayoutParams(headerParams);
 
-                final TextView tvJuzTop = new TextView(this);
+        final TextView tvJuzLabel = new TextView(this);
+        tvJuzLabel.setText("الجزء");
+        tvJuzLabel.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#1F4E36"));
+        tvJuzLabel.setTextSize(15);
+        tvJuzLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        tvJuzLabel.setGravity(Gravity.CENTER);
+        tvJuzLabel.setPadding(4, 0, 6, 0);
+
+        final TextView tvJuzTop = new TextView(this);
         tvJuzTop.setText(initialData.get(6));
         tvJuzTop.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#1F4E36"));
-        tvJuzTop.setTextSize(22);
-        tvJuzTop.setTypeface(quranFont, Typeface.BOLD);
+        tvJuzTop.setTextSize(21);
+        tvJuzTop.setTypeface(Typeface.DEFAULT_BOLD);
         tvJuzTop.setGravity(Gravity.CENTER);
         tvJuzTop.setMinWidth(92);
         tvJuzTop.setMinHeight(92);
@@ -361,18 +368,18 @@ public class OverlayService extends Service {
         tvJuzTop.setBackground(juzCircle);
         LinearLayout.LayoutParams juzParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        juzParams.setMargins(4, 0, 8, 0);
+        juzParams.setMargins(2, 0, 8, 0);
         tvJuzTop.setLayoutParams(juzParams);
-
-
 
         final TextView btnShareIcon = createMiniIcon("📤", night);
 
         headerRow.addView(btnAudioIcon);
         headerRow.addView(tvAyahTopBadge);
         headerRow.addView(tvHeader);
+        headerRow.addView(tvJuzLabel);
         headerRow.addView(tvJuzTop);
         headerRow.addView(btnShareIcon);
+
         // لوحة اختيار السورة ورقم الآية
         final LinearLayout pickerBox = new LinearLayout(this);
         pickerBox.setOrientation(LinearLayout.VERTICAL);
@@ -545,6 +552,8 @@ public class OverlayService extends Service {
             pickerBox.setVisibility(View.GONE);
             Toast.makeText(this, "تم الحفظ: " + d.get(0) + " (آية " + d.get(7) + ") ✓", Toast.LENGTH_SHORT).show();
         });
+
+
         final Button btnTafsir = createStyledButton("التفسير الميسر 📖",
                 night ? "#1D2A22" : "#EAE6D7",
                 night ? "#FFFFFF" : "#1F4E36", night);
@@ -594,6 +603,7 @@ public class OverlayService extends Service {
             tvTafsir.setText("التفسير الميسر:\n" + d.get(2));
             scrollView.scrollTo(0, 0);
         });
+
         btnNext.setOnClickListener(v -> {
             stopAudio();
             currentIndex = Math.floorMod(currentIndex + 1, Math.max(1, quranList.size()));
@@ -612,6 +622,7 @@ public class OverlayService extends Service {
             tvTafsir.setText("التفسير الميسر:\n" + d.get(2));
             scrollView.scrollTo(0, 0);
         });
+
         navRow.addView(btnNext);
         navRow.addView(btnPrev);
 
@@ -724,6 +735,7 @@ public class OverlayService extends Service {
         params.gravity = Gravity.CENTER;
         windowManager.addView(overlayView, params);
     }
+
     private TextView createMiniIcon(String emoji, boolean night) {
         TextView tv = new TextView(this);
         tv.setText(emoji);
