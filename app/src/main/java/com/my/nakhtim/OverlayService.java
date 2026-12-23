@@ -343,6 +343,13 @@ public class OverlayService extends Service {
         LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         tvHeader.setLayoutParams(headerParams);
+        final TextView tvAyahLabel = new TextView(this);
+        tvAyahLabel.setText("آية");
+        tvAyahLabel.setTextColor(Color.parseColor(night ? "#FFFFFF" : "#1F4E36"));
+        tvAyahLabel.setTextSize(15);
+        tvAyahLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        tvAyahLabel.setGravity(Gravity.CENTER);
+        tvAyahLabel.setPadding(6, 0, 4, 0);
 
         final TextView tvJuzLabel = new TextView(this);
         tvJuzLabel.setText("الجزء");
@@ -374,7 +381,9 @@ public class OverlayService extends Service {
         final TextView btnShareIcon = createMiniIcon("📤", night);
 
         headerRow.addView(btnAudioIcon);
-        headerRow.addView(tvAyahTopBadge);
+        headerRow.addView(tvAyahTopBadge);    
+            headerRow.addView(tvAyahLabel);
+
         headerRow.addView(tvHeader);
         headerRow.addView(tvJuzLabel);
         headerRow.addView(tvJuzTop);
